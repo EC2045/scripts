@@ -6,7 +6,8 @@
       theme: localStorage.getItem('theme') || (document.body?.classList.contains('light-mode') ? 'light' : 'dark'),
       lang: localStorage.getItem('user-lang-setting') || null
     },
-    langData: {}
+    langData: {},
+    jaLangData: null
   };
 
   const $ = (id) => document.getElementById(id);
@@ -66,6 +67,23 @@
     return data;
   }
 
+  // 2c-2. jaのlangファイルをキャッシュ読み込み（moja/moen時のファイル名参照用）
+  async function loadJaLangData() {
+    if (state.jaLangData) return state.jaLangData;
+    const jaPath = getLangPath('ja');
+    if (!jaPath) return null;
+    try {
+      const res = await fetch(jaPath + (jaPath.includes("?") ? "&" : "?") + "v=20261101-1");
+      if (!res.ok) throw new Error(`ja lang fetch failed: ${jaPath} (${res.status})`);
+      const text = await res.text();
+      state.jaLangData = parseLang(text);
+      return state.jaLangData;
+    } catch (e) {
+      console.warn('[font.js] ja Lang load error:', e.message);
+      return null;
+    }
+  }
+
   // 2d. langファイルをfetchしてDOMに適用
   let languageRequest = 0;
   async function loadAndApplyLang(langCode, userInitiated = false) {
@@ -79,6 +97,13 @@
       const text = await res.text();
       if (request !== languageRequest) return;
       state.langData = parseLang(text);
+
+      if (langCode === 'ja') {
+        state.jaLangData = state.langData;
+      } else if (langCode === 'moja' || langCode === 'moen') {
+        await loadJaLangData();
+        if (request !== languageRequest) return;
+      }
 
       state.settings.lang = langCode;
       localStorage.setItem('user-lang-setting', langCode);
@@ -149,13 +174,15 @@
     // 3. data-lang-img属性を持つimg要素の src を言語に合わせて更新
     //    data-lang-img="art.hand.name"  → langDataのキー（ファイル名が入っている）
     //    data-lang-img-dir="./images_{lang}/"  → {lang}を現在の言語コードに置換するパターン
+    //    mojaとmoenの時だけjaのlangファイルのファイル名を参照する
     const currentLang = state.settings.lang || 'ja';
+    const isMoLang = currentLang === 'moja' || currentLang === 'moen';
     document.querySelectorAll('img[data-lang-img]').forEach(img => {
       const key = img.getAttribute('data-lang-img');
       const dirPattern = img.getAttribute('data-lang-img-dir');
       if (!key || !dirPattern) return;
 
-      const filename = state.langData[key];
+      const filename = isMoLang ? (state.jaLangData?.[key] ?? state.langData[key]) : state.langData[key];
       if (!filename) return;
 
       const dir = dirPattern.replace('{lang}', currentLang.replace("mo", "").replace("langkey", "ja"));
@@ -478,5 +505,3 @@
     run();
   }
 })();
-
-
