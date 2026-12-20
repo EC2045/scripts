@@ -17,7 +17,7 @@
     ja: '日本語',
     en: 'English',
     eo: "Esperanto",
-    moen: 'Modern English（original)',
+    moen: 'Toreki English',
     moja: '東暦日本語',
     langkey: 'langkey',
     mix: '逆翻訳',
