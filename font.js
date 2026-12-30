@@ -1,4 +1,5 @@
 (function () {
+  const initialDirection = document.documentElement.getAttribute("dir");
   // 1. 状態管理
   const state = {
     settings: {
@@ -18,6 +19,11 @@
     ja: '日本語',
     en: 'English',
     eo: "Esperanto",
+    "ar": "العربية",
+    "zh-Hans": "简体中文",
+    "zh-Hant": "繁體中文",
+    "ko": "한국어",
+    "es": "Español",
     moen: 'Toreki English',
     moja: '東暦日本語',
     langkey: 'langkey',
@@ -46,10 +52,13 @@
   // 2b. 使用言語を決定（優先順位: localStorage > navigator.language > LANG_DEFAULT）
   function detectLang() {
     if (state.settings.lang && LANG_OPTIONS[state.settings.lang]) return state.settings.lang;
-    const browserLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
-    // ブラウザ言語が対応言語に含まれていればそれを使う
-    const matched = Object.keys(LANG_OPTIONS).find(code => browserLang.startsWith(code));
-    return matched || LANG_DEFAULT;
+    for (const preference of navigator.languages || [navigator.language]) {
+      const locale = String(preference).toLowerCase();
+      const base = locale.split('-')[0];
+      const key = base === 'zh' ? (/^zh-(?:hant|tw|hk|mo)(?:-|$)/.test(locale) ? 'zh-Hant' : 'zh-Hans') : base;
+      if (Object.keys(LANG_OPTIONS).includes(key)) return key;
+    }
+    return LANG_DEFAULT;
   }
 
   // 2c. INI形式をパース（key=value、'#'はコメント）
@@ -111,6 +120,9 @@
 
       applyLang();
       document.documentElement.lang = langCode;
+      if (langCode === "ar") document.documentElement.dir = "rtl";
+      else if (initialDirection === null) document.documentElement.removeAttribute("dir");
+      else document.documentElement.dir = initialDirection;
       window.dispatchEvent(new CustomEvent("ec2045:languagechange", { detail: { lang: langCode, userInitiated } }));
 
       updateLangSelect();
